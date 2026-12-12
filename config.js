@@ -18,7 +18,7 @@ window.APP_CONFIG = {
   },
   candidates: {
     // Add a photo with photo: "images/apc candidate.jpg" once you have the picture file.
-    APC: { name: "Asuquo Ekpenyong" },
+    APC: { name: "Asuquo Ekpenyong", photo: "images/apc candidate.jpg" },
     PDP: { name: "Florence Inyang" },
     ADC: { name: "Edet Joseph" },
     NDC: { name: "Egwu Egwu Arong" },
