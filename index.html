@@ -156,6 +156,10 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .pill.blocked { background: var(--bad); }
 .muted { color: var(--muted); }
 .strip .v { white-space: nowrap; font-size: 22px; }
+.loginform { display: grid; gap: 12px; }
+.orline { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .1em; }
+.orline::before, .orline::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.credbox { font: 600 17px/1.7 ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; user-select: all; word-break: break-all; }
 .unit-line { font-size: 14px; margin: 8px 0 0; color: var(--muted); }
 </style>
 </head>
@@ -182,11 +186,17 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   <div class="center-screen" id="screen-signin">
     <div class="card">
       <h2>Sign in</h2>
-      <p>Use your Google account. After you sign in, an administrator gives you a role: agent, branch leader, administrator or party viewer.</p>
+      <p>Sign in with the username and password an administrator gave you, or with your Google account. Your role decides what you can see and do.</p>
       <div id="signin-error" class="errbox hidden" role="alert"></div>
       <div id="setup-warn" class="warnbox hidden"></div>
+      <form id="login-form" class="loginform" autocomplete="on">
+        <label>Username<input type="text" id="login-user" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label>Password<input type="password" id="login-pass" autocomplete="current-password"></label>
+        <button class="btn primary" id="btn-login" type="submit">Sign in</button>
+      </form>
+      <div class="orline" id="or-line">or</div>
       <div class="gbtn" id="gbtn"></div>
-      <p class="fine">Practice data only. Your name and email are kept in the project Google Sheet so your entries can be traced.</p>
+      <p class="fine">Practice data only. Your name is kept in the project Google Sheet so your entries can be traced.</p>
     </div>
   </div>
 
@@ -266,8 +276,25 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     <div class="panel"><h2>Wards still to report</h2><p class="sub">Wards with the most polling units left.</p><div class="scroll" id="todo-table"></div></div>
   </section>
 
+  <section id="v-account" class="hidden">
+    <div class="panel">
+      <h2>Change password</h2>
+      <p class="sub">Choose a password only you know, at least 8 characters.</p>
+      <div class="errbox hidden" id="acct-error" role="alert"></div>
+      <div class="grid3">
+        <label>Current password<input type="password" id="pw-old" autocomplete="current-password"></label>
+        <label>New password<input type="password" id="pw-new" autocomplete="new-password"></label>
+        <label>New password again<input type="password" id="pw-new2" autocomplete="new-password"></label>
+      </div>
+      <div class="actions"><button class="btn primary" id="btn-pw" type="button">Change password</button></div>
+      <p class="status" id="acct-status" role="status"></p>
+    </div>
+  </section>
+
   <section id="v-users" class="hidden">
-    <div class="panel"><h2>People</h2><p class="sub">New sign ins appear as Pending. Approve each person and give them a role and an area.</p><div class="errbox hidden" id="users-error" role="alert"></div><div class="scroll" id="users-table"></div></div>
+    <div class="panel hidden" id="cred-card"></div>
+    <div class="panel"><h2>People</h2><p class="sub">Create a login for someone, or approve a person who signed in with Google. Each person gets a role and an area.</p>
+      <div class="actions" style="margin:0 0 12px"><button class="btn primary" id="btn-newlogin" type="button">Create a login</button></div><div class="errbox hidden" id="users-error" role="alert"></div><div class="scroll" id="users-table"></div></div>
     <div class="panel hidden" id="user-editor"></div>
   </section>
 
@@ -365,9 +392,10 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   /* ---------- sign in ---------- */
   function gsiReady() { return window.google && window.google.accounts && window.google.accounts.id; }
   function startGsi() {
-    if (!CFG.googleClientId || !CFG.scriptUrl) {
-      var w = $("#setup-warn"); w.textContent = "This site is not set up yet. Open config.js and fill in googleClientId and scriptUrl, as the setup guide says."; show(w, true); return;
+    if (!CFG.scriptUrl) {
+      var w = $("#setup-warn"); w.textContent = "This site is not set up yet. Open config.js and fill in scriptUrl, as the setup guide says."; show(w, true); show($("#login-form"), false); show($("#or-line"), false); return;
     }
+    if (!CFG.googleClientId) { show($("#or-line"), false); show($("#gbtn"), false); return; }
     var tries = 0, t = setInterval(function () {
       if (gsiReady()) {
         clearInterval(t);
@@ -387,6 +415,15 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     showError("#signin-error", "");
     enter();
   }
+  function doLogin(ev) {
+    ev.preventDefault();
+    var u = $("#login-user").value.trim(), p = $("#login-pass").value, btn = $("#btn-login");
+    if (!u || !p) { showError("#signin-error", "Enter your username and password."); return; }
+    btn.disabled = true; showError("#signin-error", "");
+    api("login", { username: u, password: p }).then(function (d) {
+      $("#login-pass").value = ""; S.token = d.token; store("set", "token", S.token); btn.disabled = false; enter();
+    }, function (e) { btn.disabled = false; showError("#signin-error", e.message); });
+  }
   function promptGoogle() { try { if (gsiReady()) window.google.accounts.id.prompt(); } catch (e) { /* ignore */ } }
   function scheduleRefresh() {
     clearTimeout(S.renewTimer);
@@ -397,17 +434,21 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     ["signin", "pending", "blocked"].forEach(function (n) { show($("#screen-" + n), n === which); });
     var app = which === "app";
     show($("#tabsbar"), app);
-    ["live", "enter", "units", "team", "users", "tools"].forEach(function (v) { if (!app) show($("#v-" + v), false); });
+    ["live", "enter", "units", "team", "users", "tools", "account"].forEach(function (v) { if (!app) show($("#v-" + v), false); });
     show($("#chip-user"), which !== "signin"); show($("#btn-signout"), which !== "signin");
   }
   function signOut(msg) {
     clearInterval(S.timer); clearInterval(S.pendTimer); clearTimeout(S.renewTimer);
+    var wasSession = !!(S.token && S.token.indexOf("s.") === 0);
+    if (wasSession && !(typeof msg === "string" && msg) && CFG.scriptUrl) {
+      try { fetch(CFG.scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "logout", token: S.token }) }).catch(function () {}); } catch (e) { /* ignore */ }
+    }
     S.token = null; S.user = null; S.results = S.catalog = S.units = S.geo = S.users = null; S.unit = null; S.tab = null;
     store("del", "token");
     try { if (gsiReady()) window.google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
     screens("signin"); connState(false, "Not signed in");
     showError("#signin-error", typeof msg === "string" ? msg : "");
-    if (msg) promptGoogle(); // an expired session can often sign back in without a click
+    if (msg && !wasSession && CFG.googleClientId) promptGoogle(); // an expired session can often sign back in without a click
   }
   function enter() {
     connState(false, "Connecting");
@@ -447,6 +488,7 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     t.push(["units", role === "Agent" ? "My entries" : "Reported units"]);
     if (role === "Administrator" || role === "Branch leader") t.push(["team", "Team"]);
     if (role === "Administrator") { t.push(["users", "Users"]); t.push(["tools", "Admin tools"]); }
+    if (S.user && String(S.user.email).indexOf("@") < 0) t.push(["account", "Account"]);
     return t;
   }
   function startApp() {
@@ -462,10 +504,11 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   }
   function showTab(name) {
     S.tab = name;
-    ["live", "enter", "units", "team", "users", "tools"].forEach(function (v) { show($("#v-" + v), v === name); });
+    ["live", "enter", "units", "team", "users", "tools", "account"].forEach(function (v) { show($("#v-" + v), v === name); });
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.setAttribute("aria-selected", b.getAttribute("data-tab") === name ? "true" : "false"); });
     if (name === "enter") initEnter();
     if (name === "tools") initTools();
+    if (name === "account") showError("#acct-error", "");
     refresh(false);
   }
   function refresh(quiet) {
@@ -719,16 +762,18 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     var body = h("tbody");
     list.forEach(function (u) {
       var scope = u.role === "Branch leader" ? u.branch : (u.role === "Agent" ? (u.wards || u.branch) : (u.role ? "Everything" : ""));
-      body.append(h("tr", null, h("td", { class: "l" }, u.name || u.email), h("td", { class: "l" }, u.email), h("td", { class: "l" }, u.role || ""),
+      var isLogin = u.email.indexOf("@") < 0;
+      body.append(h("tr", null, h("td", { class: "l" }, u.name || u.email), h("td", { class: "l" }, u.email, isLogin ? h("span", { class: "fine" }, "  (username)") : null), h("td", { class: "l" }, u.role || ""),
         h("td", { class: "l", style: "white-space:normal;max-width:300px" }, scope), h("td", { class: "l" }, h("span", { class: "pill " + u.status.toLowerCase() }, u.status)),
-        h("td", { class: "l", style: "white-space:normal;max-width:240px" }, u.note), h("td", null, h("button", { class: "btn small", type: "button", onclick: function () { editUser(u); } }, u.status === "Pending" ? "Approve" : "Edit"))));
+        h("td", { class: "l", style: "white-space:normal;max-width:240px" }, u.note), h("td", { style: "white-space:nowrap" }, h("button", { class: "btn small", type: "button", onclick: function () { editUser(u); } }, u.status === "Pending" ? "Approve" : "Edit"),
+          isLogin ? h("button", { class: "btn small", type: "button", style: "margin-left:6px", onclick: function () { resetPw(u); } }, "New password") : null)));
     });
-    $("#users-table").replaceChildren(h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Name"), h("th", { class: "l" }, "Email"), h("th", { class: "l" }, "Role"),
+    $("#users-table").replaceChildren(h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Name"), h("th", { class: "l" }, "Login"), h("th", { class: "l" }, "Role"),
       h("th", { class: "l" }, "Area"), h("th", { class: "l" }, "Status"), h("th", { class: "l" }, "Note"), h("th", null, ""))), body));
   }
   function editUser(u) {
-    var box = $("#user-editor"), geo = S.geo || {}, lgas = Object.keys(geo).sort();
-    var role = u.role || "Agent", status = u.status === "Pending" ? "Active" : u.status;
+    var isNew = !u.email, box = $("#user-editor"), geo = S.geo || {}, lgas = Object.keys(geo).sort();
+    var role = u.role || "Agent", status = u.status === "Pending" ? "Active" : (u.status || "Active");
     var branchSet = {}, wardSet = {};
     String(u.branch || "").split(";").forEach(function (x) { if (x.trim()) branchSet[x.trim()] = true; });
     String(u.wards || "").split(";").forEach(function (x) { if (x.trim()) wardSet[x.trim()] = true; });
@@ -744,6 +789,7 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
       }));
       var det = h("details", { class: "lgadet" }, h("summary", null, l), inner); if (Object.keys(wardSet).some(function (k) { return k.indexOf(l + " / ") === 0; })) det.open = true; return det;
     }));
+    var userIn = h("input", { type: "text", id: "ue-username", placeholder: "Leave empty to create one", maxlength: "24", autocapitalize: "none" });
     var hint = h("p", { class: "note", id: "ue-hint" });
     var status2 = h("p", { class: "status", id: "ue-status-msg", role: "status" });
     var errBox = h("div", { class: "errbox hidden", id: "ue-error", role: "alert" });
@@ -764,13 +810,48 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
       if (r === "Agent") payload.wards = ticked(wardBox).join("; ");
       if (r === "Branch leader" && !payload.branch && payload.status === "Active") { showError("#ue-error", "Tick at least one LGA for a branch leader."); save.disabled = false; return; }
       if (r === "Agent" && !payload.branch && !payload.wards && payload.status === "Active") { showError("#ue-error", "Tick at least one ward or LGA for an agent."); save.disabled = false; return; }
+      if (isNew) {
+        if (!payload.name) { showError("#ue-error", "Enter a name."); save.disabled = false; return; }
+        payload.username = userIn.value.trim();
+        api("createLogin", payload).then(function (d) { show(box, false); showCredentials(d.username, d.password, payload.name, "Login created for "); loadUsers(); }, function (e) { save.disabled = false; if (e.code !== "auth") showError("#ue-error", e.message); });
+        return;
+      }
       api("setUser", payload).then(function () { toast("Saved"); show(box, false); loadUsers(); }, function (e) { save.disabled = false; if (e.code !== "auth") showError("#ue-error", e.message); });
-    } }, "Save");
+    } }, isNew ? "Create login" : "Save");
     clear(box);
-    box.append(h("h2", null, u.status === "Pending" ? "Approve " + (u.name || u.email) : "Edit " + (u.name || u.email)), h("p", { class: "sub" }, u.email),
-      errBox, h("div", { class: "grid3" }, h("label", null, "Name", nameIn), h("label", null, "Role", roleSel), h("label", null, "Status", statSel)), hint, branchWrap, wardWrap,
+    box.append(h("h2", null, isNew ? "Create a login" : (u.status === "Pending" ? "Approve " + (u.name || u.email) : "Edit " + (u.name || u.email))), h("p", { class: "sub" }, isNew ? "The person signs in with a username and a password made here. You will see the password once." : u.email),
+      errBox, h("div", { class: "grid3" }, h("label", null, "Name", nameIn), isNew ? h("label", null, "Username (optional)", userIn) : null, h("label", null, "Role", roleSel), isNew ? null : h("label", null, "Status", statSel)), hint, branchWrap, wardWrap,
       h("div", { class: "actions" }, save, h("button", { class: "btn", type: "button", onclick: function () { show(box, false); } }, "Cancel")), status2);
     show(box, true); box.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function loginMessage(username, password) {
+    return "Results simulation\nPage: " + location.href.split(/[?#]/)[0] + "\nUsername: " + username + "\nPassword: " + password;
+  }
+  function showCredentials(username, password, name, lead) {
+    var card = $("#cred-card"); clear(card);
+    var msg = loginMessage(username, password), ta = h("textarea", { class: "credbox", readonly: true, rows: "4", "aria-label": "Login details" }); ta.value = msg;
+    card.append(h("h2", null, lead + name), h("p", { class: "sub" }, "Copy this and send it to the person. The password is shown only now and cannot be looked up later. If it is lost, make a new password."), ta,
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "button", onclick: function () {
+          function done() { toast("Copied"); }
+          try { navigator.clipboard.writeText(msg).then(done, function () { ta.select(); document.execCommand("copy"); done(); }); } catch (e) { ta.select(); try { document.execCommand("copy"); done(); } catch (e2) { /* select only */ } }
+        } }, "Copy message"),
+        h("button", { class: "btn", type: "button", onclick: function () { show(card, false); clear(card); } }, "Done")));
+    show(card, true); card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function resetPw(u) {
+    if (!window.confirm("Make a new password for " + (u.name || u.email) + "? The old one stops working at once.")) return;
+    api("resetPassword", { email: u.email }).then(function (d) { showCredentials(d.username, d.password, u.name || u.email, "New password for "); }, function (e) { if (e.code !== "auth") showError("#users-error", e.message); });
+  }
+  function changePw() {
+    var o = $("#pw-old").value, n1 = $("#pw-new").value, n2 = $("#pw-new2").value;
+    showError("#acct-error", ""); $("#acct-status").textContent = "";
+    if (n1 !== n2) { showError("#acct-error", "The two new passwords are not the same."); return; }
+    $("#btn-pw").disabled = true;
+    api("changePassword", { oldPassword: o, newPassword: n1 }).then(function (d) {
+      S.token = d.token; store("set", "token", S.token); $("#pw-old").value = $("#pw-new").value = $("#pw-new2").value = ""; $("#acct-status").textContent = "Password changed."; toast("Password changed");
+    }, function (e) { if (e.code !== "auth") showError("#acct-error", e.message); }).then(function () { $("#btn-pw").disabled = false; });
   }
 
   /* ---------- admin tools ---------- */
@@ -799,11 +880,14 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     $("#btn-note").addEventListener("click", function () {
       api("requestAccess", { note: $("#pending-note").value }).then(function () { $("#pending-status").textContent = "Note sent."; }, function (e) { $("#pending-status").textContent = e.message; });
     });
+    $("#login-form").addEventListener("submit", doLogin);
+    $("#btn-newlogin").addEventListener("click", function () { $("#cred-card").classList.add("hidden"); if (!S.geo) { loadUsers().then(function () { editUser({ name: "", role: "Agent", status: "Active", branch: "", wards: "" }); }); } else editUser({ name: "", role: "Agent", status: "Active", branch: "", wards: "" }); });
+    $("#btn-pw").addEventListener("click", changePw);
     $("#ward-lga").addEventListener("change", renderLive);
     var t; $("#units-q").addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { loadUnits().catch(function () {}); }, 300); });
     screens("signin");
     var saved = store("get", "token");
-    if (saved && jwtExp(saved) > Date.now() + 60000 && CFG.scriptUrl) { S.token = saved; scheduleRefresh(); enter(); }
+    if (saved && CFG.scriptUrl && (saved.indexOf("s.") === 0 || jwtExp(saved) > Date.now() + 60000)) { S.token = saved; scheduleRefresh(); enter(); }
     startGsi();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
