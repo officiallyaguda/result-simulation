@@ -156,6 +156,8 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .pill.blocked { background: var(--bad); }
 .muted { color: var(--muted); }
 .strip .v { white-space: nowrap; font-size: 22px; }
+.strip { gap: 0; background: var(--panel); }
+.strip > div { border-left: 1px solid var(--line); border-top: 1px solid var(--line); margin: -1px 0 0 -1px; }
 .loginform { display: grid; gap: 12px; }
 .orline { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .1em; }
 .orline::before, .orline::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
@@ -171,6 +173,73 @@ section, .panel { min-width: 0; }
 .cand-name { font-weight: 600; line-height: 1.25; }
 .cand-label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cand-sub { font-weight: 400; font-size: 12px; color: var(--muted); flex-basis: 100%; }
+.gbtn { justify-content: center; }
+.filters label { flex: 0 1 260px; }
+.filters input, .filters select { width: 100%; }
+td.prog { min-width: 118px; }
+.mini { width: 46px; }
+th, td { padding-left: 8px; padding-right: 8px; }
+@media (min-width: 701px) { #lga-table th:first-child, #lga-table td:first-child, #ward-table th:first-child, #ward-table td:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; box-shadow: 1px 0 0 var(--line); } }
+@media (min-width: 701px) { #lga-table tbody tr:hover td:first-child, #ward-table tbody tr:hover td:first-child { background: var(--soft); } }
+.tab { scroll-snap-align: center; }
+@media (min-width: 1240px) { .wrap { max-width: 1320px; } }
+@media (max-width: 759px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+@media (min-width: 760px) { .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 760px) and (max-width: 1099px) { .tile-top { flex-wrap: wrap; gap: 4px; } .tile-num { font-size: 34px; } .tile-top { font-size: 19px; } .tile { padding: 12px; } }
+@media (max-width: 700px) {
+  .wrap { padding-left: 12px; padding-right: 12px; }
+  .top .wrap { padding-top: 12px; padding-bottom: 10px; gap: 6px; }
+  h1 { font-size: 28px; }
+  .chips { width: 100%; flex-wrap: nowrap; gap: 6px; }
+  .chips .chip { flex: none; font-size: 12px; padding: 3px 9px; }
+  .chips .who-chip { flex: 1 1 0; min-width: 0; max-width: none; }
+  .chips #btn-signout { margin-left: auto; flex: none; padding: 4px 10px; min-height: 32px; }
+  .tabs .wrap { gap: 0; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+  .tabs .wrap::-webkit-scrollbar { display: none; }
+  .tab { padding: 13px 14px; }
+  .filters label { flex: 1 1 100%; }
+  main.wrap { padding-top: 12px; padding-bottom: 32px; gap: 12px; }
+  section { gap: 12px; }
+  .panel { padding: 12px; }
+  .panel h2 { font-size: 22px; }
+  .card { padding: 18px; }
+  .card h2 { font-size: 26px; }
+  input, select, textarea { font-size: 16px; }
+  input:not([type=checkbox]):not([type=radio]), select { min-height: 44px; }
+  .btn { min-height: 44px; }
+  .btn.small { min-height: 36px; padding: 6px 12px; }
+  .actions .btn.primary { flex: 1 0 100%; }
+  .actions { gap: 8px; }
+  .tile { padding: 10px 12px; gap: 4px; }
+  .tile-top { font-size: 18px; flex-wrap: wrap; gap: 2px 6px; }
+  .tile-num { font-size: 30px; }
+  .tile-sub { font-size: 12px; }
+  .tile .plogo { width: 28px; height: 28px; margin-right: 6px; }
+  .tile .avatar { width: 44px !important; height: 44px !important; border-width: 2px; }
+  .cand-row { gap: 8px; }
+  .cand-name { font-size: 13px; }
+  .lead { font-size: 10px; padding: 1px 6px; }
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strip div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .strip div { padding: 8px 12px; }
+  .strip .v { font-size: 20px; }
+  .grid-nums { gap: 10px; }
+  .credbox { font-size: 15px; }
+  table.cards, table.cards tbody { display: block; }
+  table.cards thead { display: none; }
+  table.cards tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  table.cards tbody tr:hover { background: none; }
+  table.cards td { border: 0; padding: 0; white-space: normal; text-align: left; max-width: 100%; }
+  table.cards td:empty { display: none; }
+  table.cards td.title { order: -2; flex: 1 0 100%; font-weight: 600; font-size: 15px; }
+  table.cards td.main { order: -1; flex: 1 0 100%; font-size: 13px; color: var(--muted); }
+  table.cards td.main::before { content: attr(data-label) ": "; font-weight: 600; }
+  table.cards td.stat { order: -1; flex: 0 0 auto; margin-right: 10px; font-size: 13px; color: var(--muted); }
+  table.cards td.stat::before { content: attr(data-label) ": "; font-weight: 600; }
+  table.cards td.fig { flex: 0 0 calc(20% - 5px); display: grid; justify-items: center; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 3px 2px; font-weight: 600; font-size: 13px; }
+  table.cards td.fig::before { content: attr(data-label); font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+  table.cards td.act { flex: 1 0 100%; order: 1; margin-top: 4px; white-space: normal !important; }
+}
 .unit-line { font-size: 14px; margin: 8px 0 0; color: var(--muted); }
 </style>
 </head>
@@ -534,7 +603,10 @@ section, .panel { min-width: 0; }
   function showTab(name) {
     S.tab = name;
     ["live", "enter", "units", "team", "users", "tools", "account"].forEach(function (v) { show($("#v-" + v), v === name); });
-    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.setAttribute("aria-selected", b.getAttribute("data-tab") === name ? "true" : "false"); });
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
+      var on = b.getAttribute("data-tab") === name; b.setAttribute("aria-selected", on ? "true" : "false");
+      if (on) { var tl = b.parentNode; if (tl.scrollTo) tl.scrollTo({ left: Math.max(0, b.offsetLeft - (tl.clientWidth - b.offsetWidth) / 2), behavior: "smooth" }); }
+    });
     if (name === "enter") initEnter();
     if (name === "tools") initTools();
     if (name === "account") showError("#acct-error", "");
@@ -598,6 +670,18 @@ section, .panel { min-width: 0; }
     var wl = r.wards.filter(function (w) { return !sel.value || w.lga === sel.value; });
     $("#ward-table").replaceChildren(aggTable(wl, "Ward", true));
   }
+  function cardify(table, title) {
+    var heads = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) { return th.textContent; });
+    var figs = PARTIES.map(function (p) { return p.id; }), stats = ["Accredited", "Rejected", "Registered"];
+    table.classList.add("cards");
+    Array.prototype.forEach.call(table.querySelectorAll("tbody tr"), function (tr) {
+      Array.prototype.forEach.call(tr.children, function (td, i) {
+        var lab = heads[i] || ""; td.setAttribute("data-label", lab);
+        td.classList.add(lab === title ? "title" : (figs.indexOf(lab) >= 0 ? "fig" : (stats.indexOf(lab) >= 0 ? "stat" : (lab ? "main" : "act"))));
+      });
+    });
+    return table;
+  }
   function aggTable(rows, label, withLga) {
     if (!rows.length) return h("p", { class: "empty" }, "Nothing to show yet.");
     var head = h("tr", null, h("th", { class: "l" }, label), withLga ? h("th", { class: "l" }, "LGA") : null, h("th", null, "Reported"),
@@ -610,7 +694,7 @@ section, .panel { min-width: 0; }
         h("td", { class: "num" }, fmt(a.acc)), PARTIES.map(function (p) { return h("td", { class: "num" }, fmt(a.v[p.id])); }), h("td", { class: "num" }, fmt(a.rej)),
         h("td", { class: "l" }, lead ? h("span", { class: "pill", style: "background:" + lead.color }, lead.id) : h("span", { class: "pill none" }, "None"))));
     });
-    return h("table", null, h("thead", null, head), body);
+    return cardify(h("table", null, h("thead", null, head), body), label);
   }
   function renderTeam() {
     var r = S.results; if (!r) return;
@@ -642,7 +726,7 @@ section, .panel { min-width: 0; }
         PARTIES.map(function (p) { return h("td", { class: "num" }, fmt(u.v[p.id])); }), h("td", { class: "num" }, fmt(u.rej)), showBy ? h("td", { class: "l" }, u.by) : null,
         canOpen ? h("td", null, editable ? h("button", { class: "btn small", type: "button", onclick: function () { openUnit(u.k); } }, "Open") : "") : null));
     });
-    $("#units-table").replaceChildren(h("table", null, h("thead", null, head), body));
+    $("#units-table").replaceChildren(cardify(h("table", null, h("thead", null, head), body), "Unit"));
   }
   function openUnit(k) { S.openKey = k; showTab("enter"); }
 
@@ -801,8 +885,8 @@ section, .panel { min-width: 0; }
         h("td", { class: "l", style: "white-space:normal;max-width:240px" }, u.note), h("td", { style: "white-space:nowrap" }, h("button", { class: "btn small", type: "button", onclick: function () { editUser(u); } }, u.status === "Pending" ? "Approve" : "Edit"),
           isLogin ? h("button", { class: "btn small", type: "button", style: "margin-left:6px", onclick: function () { resetPw(u); } }, "New password") : null)));
     });
-    $("#users-table").replaceChildren(h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Name"), h("th", { class: "l" }, "Login"), h("th", { class: "l" }, "Role"),
-      h("th", { class: "l" }, "Area"), h("th", { class: "l" }, "Status"), h("th", { class: "l" }, "Note"), h("th", null, ""))), body));
+    $("#users-table").replaceChildren(cardify(h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Name"), h("th", { class: "l" }, "Login"), h("th", { class: "l" }, "Role"),
+      h("th", { class: "l" }, "Area"), h("th", { class: "l" }, "Status"), h("th", { class: "l" }, "Note"), h("th", null, ""))), body), "Name"));
   }
   function editUser(u, bulk) {
     var isNew = !u.email, box = $("#user-editor"), geo = S.geo || {}, lgas = Object.keys(geo).sort();
@@ -825,7 +909,7 @@ section, .panel { min-width: 0; }
     var userIn = h("input", { type: "text", id: "ue-username", placeholder: "Leave empty to create one", maxlength: "24", autocapitalize: "none" });
     var pwIn = h("input", { type: "text", id: "ue-password", placeholder: "Leave empty to make one", maxlength: "64", autocomplete: "off", autocapitalize: "none" });
     var bulkIn = h("textarea", { id: "ue-bulk", rows: "8", spellcheck: "false", placeholder: "One person per line: name, username, password\nUsername and password are optional.\n\nAda Okon\nBassey Etim, bassey.e\nCy Ita, cy.ita, MyOwnPass1" });
-    var pwMode = h("select", { id: "ue-pwmode" }, h("option", { value: "random" }, "A different random password for each person"), h("option", { value: "same" }, "One password I choose, for everyone"));
+    var pwMode = h("select", { id: "ue-pwmode" }, h("option", { value: "random" }, "Random password for each person"), h("option", { value: "same" }, "One password I choose for all"));
     var sharedIn = h("input", { type: "text", id: "ue-sharedpw", placeholder: "At least 8 characters", maxlength: "64", autocomplete: "off", autocapitalize: "none" });
     var sharedWrap = h("label", { class: "hidden", id: "ue-shared-wrap" }, "Password for everyone", sharedIn);
     pwMode.addEventListener("change", function () { show(sharedWrap, pwMode.value === "same"); });
