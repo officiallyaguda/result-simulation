@@ -160,6 +160,8 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .orline { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .1em; }
 .orline::before, .orline::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .credbox { font: 600 17px/1.7 ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; user-select: all; word-break: break-all; }
+main.wrap { grid-template-columns: minmax(0, 1fr); }
+section, .panel { min-width: 0; }
 .pname { display: inline-flex; align-items: center; }
 .plogo { object-fit: contain; border-radius: 6px; margin-right: 8px; background: #fff; border: 1px solid var(--line); padding: 2px; flex: none; }
 .plogo + .sw { display: none; }
@@ -333,9 +335,12 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 (function () {
   "use strict";
   var CFG = window.APP_CONFIG || {};
+  // The ten parties on the Cross River South ballot, in the same order as the Entry sheet columns.
   var PARTIES = [
-    { id: "APC", color: "#2b6cd4" }, { id: "PDP", color: "#1f9d55" },
-    { id: "ADC", color: "#c77d0a" }, { id: "LP", color: "#8b5cf6" }
+    { id: "APC", color: "#2b6cd4" }, { id: "PDP", color: "#1f9d55" }, { id: "ADC", color: "#c77d0a" },
+    { id: "NDC", color: "#8b5cf6" }, { id: "ADP", color: "#d64550" }, { id: "APM", color: "#0e9aa7" },
+    { id: "APP", color: "#8d5a3b" }, { id: "SDP", color: "#d6479a" }, { id: "YPP", color: "#7a8f1f" },
+    { id: "ZLP", color: "#5b6b82" }
   ];
   var POLL_MS = Number(CFG.pollSeconds || 15) * 1000;
   var S = { token: null, user: null, roles: [], tab: null, results: null, catalog: null, units: null, geo: null, users: null, unit: null, busy: false, timer: null, pendTimer: null, lastOk: 0 };
@@ -740,10 +745,12 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   }
   function randomFigures() {
     var reg = 180 + Math.floor(Math.random() * 600), acc = Math.floor(reg * (0.38 + Math.random() * 0.36)), rej = Math.floor(acc * (0.004 + Math.random() * 0.03));
-    var valid = acc - rej, base = [0.34, 0.30, 0.14, 0.22], left = valid, v = {};
+    var valid = acc - rej, base = [0.34, 0.30, 0.14, 0.06, 0.04, 0.03, 0.03, 0.03, 0.02, 0.01], left = valid, v = {};
+    var w = PARTIES.map(function (p, i) { return (base[i] || 0.02) * (0.8 + Math.random() * 0.4); });
+    var total = w.reduce(function (a, b) { return a + b; }, 0);
     PARTIES.forEach(function (p, i) {
       if (i === PARTIES.length - 1) { v[p.id] = left; return; }
-      var s = Math.max(0, Math.min(left, Math.round(valid * base[i] * (0.8 + Math.random() * 0.4)))); v[p.id] = s; left -= s;
+      var s = Math.max(0, Math.min(left, Math.floor(valid * w[i] / total))); v[p.id] = s; left -= s;
     });
     return { reg: reg, acc: acc, rej: rej, v: v };
   }
