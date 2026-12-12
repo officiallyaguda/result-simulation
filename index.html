@@ -382,8 +382,10 @@ th, td { padding-left: 8px; padding-right: 8px; }
     <div class="panel">
       <h2>Simulate results</h2>
       <p class="sub">Fills open polling units with random but valid figures, marked as entered by Simulation.</p>
-      <div class="row"><label>How many units<input type="number" id="sim-n" min="1" max="100" value="25"></label>
-        <button class="btn primary" id="btn-sim" type="button">Add random results</button></div>
+      <div class="row"><label>How many units<input type="number" id="sim-n" min="1" max="1500" value="25"></label>
+        <button class="btn primary" id="btn-sim" type="button">Add random results</button>
+        <button class="btn" id="btn-simall" type="button">Fill every open unit</button></div>
+      <p class="note">Big numbers are added in steps of 100, so a full fill takes a few minutes. Keep this page open until it says it is done.</p>
       <p class="status" id="sim-status" role="status"></p>
     </div>
     <div class="panel">
@@ -1022,10 +1024,23 @@ th, td { padding-left: 8px; padding-right: 8px; }
     if (link) { var a = $("#sheet-link"); a.href = link; a.textContent = "Open the Google Sheet"; }
     if (initTools.done) return; initTools.done = true;
     $("#reset-word").addEventListener("input", function () { $("#btn-reset").disabled = $("#reset-word").value.trim() !== "RESET"; });
-    $("#btn-sim").addEventListener("click", function () {
-      var n = Math.max(1, Math.min(100, Number($("#sim-n").value) || 1)), b = $("#btn-sim"); b.disabled = true; $("#sim-status").textContent = "Adding…";
-      api("batchRandom", { n: n }).then(function (d) { $("#sim-status").textContent = d.done + " unit" + (d.done === 1 ? "" : "s") + " filled. " + fmt(d.left) + " still open."; S.catalog = null; }, function (e) { $("#sim-status").textContent = e.message; }).then(function () { b.disabled = false; });
-    });
+    function simulate(total) {
+      var b1 = $("#btn-sim"), b2 = $("#btn-simall"), st = $("#sim-status"), added = 0, left = null;
+      b1.disabled = b2.disabled = true; st.textContent = "Adding…";
+      function finish(msg) { st.textContent = msg; S.catalog = null; b1.disabled = b2.disabled = false; }
+      function step() {
+        var want = Math.min(100, total - added);
+        if (want <= 0) { finish(fmt(added) + " unit" + (added === 1 ? "" : "s") + " filled. " + fmt(left) + " still open."); return; }
+        api("batchRandom", { n: want }).then(function (d) {
+          added += d.done; left = d.left;
+          if (!d.done || !d.left) { finish(fmt(added) + " unit" + (added === 1 ? "" : "s") + " filled. " + fmt(left) + " still open."); return; }
+          st.textContent = "Added " + fmt(added) + (total < 1e5 ? " of " + fmt(total) : "") + ". Please wait…"; step();
+        }, function (e) { finish((added ? fmt(added) + " filled before this stopped. " : "") + e.message); });
+      }
+      step();
+    }
+    $("#btn-sim").addEventListener("click", function () { simulate(Math.max(1, Math.min(1500, Math.floor(Number($("#sim-n").value) || 1)))); });
+    $("#btn-simall").addEventListener("click", function () { simulate(1e5); });
     $("#btn-reset").addEventListener("click", function () {
       var b = $("#btn-reset"); b.disabled = true; $("#reset-status").textContent = "Clearing…";
       api("clearAll", { confirm: $("#reset-word").value.trim() }).then(function () { $("#reset-status").textContent = "All results cleared."; $("#reset-word").value = ""; S.catalog = null; S.results = null; toast("All results cleared"); },
