@@ -160,6 +160,14 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .orline { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .1em; }
 .orline::before, .orline::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .credbox { font: 600 17px/1.7 ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; user-select: all; word-break: break-all; }
+.pname { display: inline-flex; align-items: center; }
+.plogo { object-fit: contain; border-radius: 6px; margin-right: 8px; background: #fff; border: 1px solid var(--line); padding: 2px; flex: none; }
+.plogo + .sw { display: none; }
+.cand-row { display: flex; align-items: center; gap: 12px; }
+.avatar { border-radius: 50%; object-fit: cover; border: 3px solid var(--line); background: var(--soft); flex: none; }
+.cand-name { font-weight: 600; line-height: 1.25; }
+.cand-label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cand-sub { font-weight: 400; font-size: 12px; color: var(--muted); flex-basis: 100%; }
 .unit-line { font-size: 14px; margin: 8px 0 0; color: var(--muted); }
 </style>
 </head>
@@ -364,6 +372,21 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   function jwtExp(t) {
     try { var p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return Number(p.exp) * 1000; } catch (e) { return 0; }
   }
+  // Optional candidate names and photos from config.js: candidates: { APC: { name: "...", photo: "images/apc.jpg" } }
+  // Optional party logos from config.js: logos: { APC: "images/apc logo.png" }
+  function logoImg(p, size) {
+    var src = CFG.logos && CFG.logos[p.id]; if (!src) return null;
+    var img = h("img", { class: "plogo", src: src, alt: p.id + " logo", width: String(size), height: String(size), loading: "lazy", style: "width:" + size + "px;height:" + size + "px" });
+    img.addEventListener("error", function () { img.remove(); }); // a missing file falls back to the colour swatch
+    return img;
+  }
+  function candOf(id) { var c = CFG.candidates && CFG.candidates[id]; return c && (c.name || c.photo) ? c : null; }
+  function avatar(p, size) {
+    var c = candOf(p.id); if (!c || !c.photo) return null;
+    var img = h("img", { class: "avatar", src: c.photo, alt: c.name ? c.name + ", " + p.id : p.id + " candidate", width: String(size), height: String(size), loading: "lazy", style: "width:" + size + "px;height:" + size + "px;border-color:" + p.color });
+    img.addEventListener("error", function () { img.style.display = "none"; });
+    return img;
+  }
   function showError(id, msg) { var el = $(id); el.textContent = msg || ""; show(el, !!msg); }
 
   /* ---------- server calls ---------- */
@@ -547,7 +570,8 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     PARTIES.forEach(function (p) {
       var share = pct(t.v[p.id], valid);
       tiles.append(h("div", { class: "tile" },
-        h("div", { class: "tile-top" }, h("span", null, h("span", { class: "sw", style: "background:" + p.color }), p.id), lead && lead.id === p.id ? h("span", { class: "lead" }, "Leading") : null),
+        h("div", { class: "tile-top" }, h("span", { class: "pname" }, logoImg(p, 38), h("span", { class: "sw", style: "background:" + p.color }), p.id), lead && lead.id === p.id ? h("span", { class: "lead" }, "Leading") : null),
+        candOf(p.id) ? h("div", { class: "cand-row" }, avatar(p, 64), candOf(p.id).name ? h("span", { class: "cand-name" }, candOf(p.id).name) : null) : null,
         h("div", { class: "tile-num" }, fmt(t.v[p.id])),
         h("div", { class: "bar", "aria-hidden": "true" }, h("span", { style: "width:" + share + "%;background:" + p.color })),
         h("div", { class: "tile-sub" }, share + "% of valid votes")));
@@ -626,7 +650,8 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   function buildFigGrid() {
     var g = $("#fig-grid"); if (g.firstChild) return;
     function num(id, label, sw) {
-      return h("label", { class: "party" }, h("span", null, sw ? h("span", { class: "sw", style: "background:" + sw }) : null, label),
+      var pc = PARTIES.filter(function (x) { return x.id === label; })[0], cand = pc && candOf(pc.id);
+      return h("label", { class: "party" }, h("span", { class: cand ? "cand-label" : null }, pc ? logoImg(pc, 24) : null, sw ? h("span", { class: "sw", style: "background:" + sw }) : null, pc ? avatar(pc, 28) : null, label, cand && cand.name ? h("span", { class: "cand-sub" }, cand.name) : null),
         h("input", { type: "number", id: id, min: "0", step: "1", inputmode: "numeric", oninput: checkFigures }));
     }
     g.append(num("f-reg", "Registered"), num("f-acc", "Accredited"));
