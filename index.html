@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cross River South results simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+
+/* Layout idea: a control room board. Amber simulation banner on top, tab bar, then dense tiles and tables on a cool grey ground. */
+:root {
+  --bg: #eef1f4;
+  --panel: #ffffff;
+  --line: #d6dce3;
+  --ink: #18202c;
+  --muted: #5a6677;
+  --accent: #b3141b;
+  --good: #14804a;
+  --warn: #f2b705;
+  --warn-ink: #1a1a1a;
+  --bad: #b42318;
+  --soft: #f6f8fa;
+  --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151b; --panel: #1a2029; --line: #2c3541; --ink: #e8ecf1; --muted: #9ba7b6;
+    --accent: #ff6a70; --good: #4fd08a; --bad: #ff8a80; --soft: #151a22;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151b; --panel: #1a2029; --line: #2c3541; --ink: #e8ecf1; --muted: #9ba7b6;
+  --accent: #ff6a70; --good: #4fd08a; --bad: #ff8a80; --soft: #151a22;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.45 var(--f-body); }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 700; letter-spacing: .01em; margin: 0; text-wrap: balance; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.sim-banner { background: var(--warn); color: var(--warn-ink); text-align: center; font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; padding: 7px 16px; border-bottom: 3px solid var(--warn-ink); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+.top { border-top: 5px solid var(--accent); background: var(--panel); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; padding-top: 16px; padding-bottom: 12px; }
+.eyebrow { color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+h1 { font-size: 38px; line-height: 1.05; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); background: var(--soft); border-radius: 999px; padding: 3px 11px; font-size: 13px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.chip.live .dot { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+.chip.off .dot { background: var(--bad); }
+
+.tabs { background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.tabs .wrap { display: flex; gap: 4px; overflow-x: auto; }
+.tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 11px 16px; cursor: pointer; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab:hover { color: var(--ink); }
+
+main.wrap { padding-top: 20px; padding-bottom: 48px; display: grid; gap: 18px; }
+section[hidden] { display: none; }
+section { display: grid; gap: 18px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+.panel h2 { font-size: 24px; margin-bottom: 4px; }
+.panel .sub { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; }
+.tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--f-display); font-size: 22px; font-weight: 700; }
+.tile-top .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-right: 8px; }
+.lead { font-family: var(--f-body); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; background: var(--ink); color: var(--panel); padding: 2px 8px; border-radius: 999px; }
+.tile-num { font-family: var(--f-display); font-size: 44px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bar { height: 8px; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: 999px; }
+.tile-sub { color: var(--muted); font-size: 13px; }
+
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.strip div { background: var(--panel); padding: 10px 14px; }
+.strip .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.strip .v { font-family: var(--f-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+tbody tr:hover { background: var(--soft); }
+td.prog { min-width: 150px; }
+.mini { display: inline-block; width: 70px; height: 6px; background: var(--soft); border: 1px solid var(--line); border-radius: 99px; vertical-align: middle; margin-left: 8px; overflow: hidden; }
+.mini > span { display: block; height: 100%; background: var(--ink); }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; color: #fff; }
+.pill.none { background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
+
+label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+input, select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 40px; color: var(--ink); width: 100%; }
+input[type=number] { font-variant-numeric: tabular-nums; font-size: 17px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.grid-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.grid-nums .party span.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.status { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.check { margin: 12px 0 0; padding: 10px 12px; border-radius: 6px; font-size: 14px; border: 1px solid var(--line); background: var(--soft); }
+.check.ok { border-color: var(--good); color: var(--good); }
+.check.err { border-color: var(--bad); color: var(--bad); }
+.check ul { margin: 4px 0 0; padding-left: 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 9px 16px; font-weight: 600; cursor: pointer; min-height: 40px; }
+.btn:hover { border-color: var(--ink); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { background: #b42318; border-color: #b42318; color: #fff; }
+.btn.danger:hover { filter: brightness(1.08); }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+#sync-on { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; }
+label:has(#sync-on), label:has(#reset-word) { white-space: nowrap; }
+input[type="text"]#reset-word { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 40px; font: inherit; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.row label { width: 140px; }
+.note { font-size: 13px; color: var(--muted); }
+textarea.tsv { width: 100%; min-height: 140px; font: 12px/1.4 ui-monospace, Menlo, monospace; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-top: 10px; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 10px 18px; border-radius: 8px; font-weight: 500; box-shadow: 0 6px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100% - 32px); z-index: 20; }
+.toast.show { opacity: 1; }
+.empty { color: var(--muted); padding: 18px 4px; }
+.fine { font-size: 12px; color: var(--muted); }
+@media (max-width: 520px) { h1 { font-size: 30px; } .tile-num { font-size: 38px; } }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+/* extra pieces for the sign in version */
+.hidden { display: none !important; }
+.center-screen { min-height: 70vh; display: grid; place-items: center; padding: 24px 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--accent); border-radius: 8px; padding: 24px; width: min(460px, 100%); display: grid; gap: 14px; }
+.card h2 { font-size: 30px; }
+.card p { margin: 0; color: var(--muted); }
+.card .who { color: var(--ink); font-weight: 600; }
+.gbtn { min-height: 44px; display: flex; }
+textarea { width: 100%; min-height: 80px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; color: var(--ink); }
+.errbox { border: 1px solid var(--bad); color: var(--bad); border-radius: 6px; padding: 8px 12px; font-size: 14px; background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
+.warnbox { border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 18%, var(--panel)); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.who-chip { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn.small { padding: 4px 10px; min-height: 30px; font-size: 13px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 14px; }
+.checks label { display: flex; gap: 8px; align-items: center; font-weight: 500; color: var(--ink); font-size: 14px; }
+.checks input[type=checkbox] { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; }
+details.lgadet { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-top: 8px; background: var(--soft); }
+details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.pill.role { background: var(--ink); color: var(--panel); }
+.pill.pending { background: var(--warn); color: var(--warn-ink); }
+.pill.active { background: var(--good); }
+.pill.blocked { background: var(--bad); }
+.muted { color: var(--muted); }
+.strip .v { white-space: nowrap; font-size: 22px; }
+.unit-line { font-size: 14px; margin: 8px 0 0; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="sim-banner">Simulation only. Every figure here is practice data, not a real result.</div>
+
+<header class="top"><div class="wrap">
+  <div>
+    <div class="eyebrow">Cross River South senatorial district</div>
+    <h1>Results simulation</h1>
+  </div>
+  <div class="chips">
+    <span class="chip off" id="chip-conn"><span class="dot"></span><span id="conn-text">Not signed in</span></span>
+    <span class="chip who-chip hidden" id="chip-user"></span>
+    <button class="btn small hidden" id="btn-signout" type="button">Sign out</button>
+  </div>
+</div></header>
+
+<div class="tabs hidden" id="tabsbar"><div class="wrap" role="tablist" id="tablist"></div></div>
+
+<main class="wrap" id="main">
+
+  <!-- sign in -->
+  <div class="center-screen" id="screen-signin">
+    <div class="card">
+      <h2>Sign in</h2>
+      <p>Use your Google account. After you sign in, an administrator gives you a role: agent, branch leader, administrator or party viewer.</p>
+      <div id="signin-error" class="errbox hidden" role="alert"></div>
+      <div id="setup-warn" class="warnbox hidden"></div>
+      <div class="gbtn" id="gbtn"></div>
+      <p class="fine">Practice data only. Your name and email are kept in the project Google Sheet so your entries can be traced.</p>
+    </div>
+  </div>
+
+  <!-- waiting for approval -->
+  <div class="center-screen hidden" id="screen-pending">
+    <div class="card">
+      <h2>Waiting for approval</h2>
+      <p>Signed in as <span class="who" id="pending-who"></span>. An administrator has to approve you before you can see or enter results.</p>
+      <label>Tell the administrator who you are (role and area)
+        <textarea id="pending-note" maxlength="300" placeholder="Example: Agent for Akamkpa Urban ward"></textarea>
+      </label>
+      <div class="actions" style="margin:0">
+        <button class="btn primary" id="btn-note" type="button">Send note</button>
+        <button class="btn" id="btn-recheck" type="button">Check again</button>
+        <button class="btn" id="btn-pending-out" type="button">Sign out</button>
+      </div>
+      <div class="status" id="pending-status" role="status"></div>
+    </div>
+  </div>
+
+  <!-- blocked -->
+  <div class="center-screen hidden" id="screen-blocked">
+    <div class="card">
+      <h2>Access turned off</h2>
+      <p>Your access has been turned off. Contact an administrator.</p>
+      <div class="actions" style="margin:0"><button class="btn" id="btn-blocked-out" type="button">Sign out</button></div>
+    </div>
+  </div>
+
+  <!-- app views -->
+  <section id="v-live" class="hidden">
+    <div class="errbox hidden" id="live-error" role="alert"></div>
+    <div class="warnbox hidden" id="fix-warn"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="strip" id="strip"></div>
+    <div class="panel"><h2>By LGA</h2><p class="sub">Only polling units with a complete, valid result are counted.</p><div class="scroll" id="lga-table"></div></div>
+    <div class="panel">
+      <h2>By ward</h2>
+      <div class="filters"><label>LGA<select id="ward-lga"></select></label></div>
+      <div class="scroll" id="ward-table"></div>
+    </div>
+  </section>
+
+  <section id="v-enter" class="hidden">
+    <div class="panel">
+      <h2>Enter a result</h2>
+      <p class="sub" id="enter-sub">Pick the polling unit, then type the figures from the result sheet.</p>
+      <div class="errbox hidden" id="enter-error" role="alert"></div>
+      <div class="grid3">
+        <label>LGA<select id="e-lga"></select></label>
+        <label>Ward<select id="e-ward"></select></label>
+        <label>Polling unit<select id="e-pu"></select></label>
+      </div>
+      <p class="unit-line" id="unit-line"></p>
+      <div class="grid-nums" id="fig-grid"></div>
+      <div class="check hidden" id="fig-check" role="status"></div>
+      <div class="actions">
+        <button class="btn primary" id="btn-submit" type="button" disabled>Submit result</button>
+        <button class="btn" id="btn-random" type="button">Fill random figures</button>
+        <button class="btn" id="btn-next" type="button">Next unreported unit</button>
+        <button class="btn" id="btn-clearfig" type="button">Clear figures</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-units" class="hidden">
+    <div class="panel">
+      <h2 id="units-title">Reported units</h2>
+      <div class="filters"><label>Search<input type="search" id="units-q" placeholder="Ward, unit or person"></label></div>
+      <p class="note" id="units-note"></p>
+      <div class="scroll" id="units-table"></div>
+    </div>
+  </section>
+
+  <section id="v-team" class="hidden">
+    <div class="panel"><h2>Staff tally</h2><p class="sub">Valid results entered by each person.</p><div class="scroll" id="staff-table"></div></div>
+    <div class="panel"><h2>Wards still to report</h2><p class="sub">Wards with the most polling units left.</p><div class="scroll" id="todo-table"></div></div>
+  </section>
+
+  <section id="v-users" class="hidden">
+    <div class="panel"><h2>People</h2><p class="sub">New sign ins appear as Pending. Approve each person and give them a role and an area.</p><div class="errbox hidden" id="users-error" role="alert"></div><div class="scroll" id="users-table"></div></div>
+    <div class="panel hidden" id="user-editor"></div>
+  </section>
+
+  <section id="v-tools" class="hidden">
+    <div class="panel">
+      <h2>Simulate results</h2>
+      <p class="sub">Fills open polling units with random but valid figures, marked as entered by Simulation.</p>
+      <div class="row"><label>How many units<input type="number" id="sim-n" min="1" max="100" value="25"></label>
+        <button class="btn primary" id="btn-sim" type="button">Add random results</button></div>
+      <p class="status" id="sim-status" role="status"></p>
+    </div>
+    <div class="panel">
+      <h2>Start over</h2>
+      <p class="sub">Clears every result in the Entry sheet. Names and roles are kept.</p>
+      <div class="row"><label>Type RESET to confirm<input type="text" id="reset-word" autocomplete="off"></label>
+        <button class="btn danger" id="btn-reset" type="button" disabled>Clear all results</button></div>
+      <p class="status" id="reset-status" role="status"></p>
+    </div>
+    <div class="panel hidden" id="sheet-panel"><h2>Google Sheet</h2><p class="sub">The sheet holds all results, the Users tab and the Log tab.</p><a id="sheet-link" target="_blank" rel="noopener">Open the sheet</a></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.APP_CONFIG || {};
+  var PARTIES = [
+    { id: "APC", color: "#2b6cd4" }, { id: "PDP", color: "#1f9d55" },
+    { id: "ADC", color: "#c77d0a" }, { id: "LP", color: "#8b5cf6" }
+  ];
+  var POLL_MS = Number(CFG.pollSeconds || 15) * 1000;
+  var S = { token: null, user: null, roles: [], tab: null, results: null, catalog: null, units: null, geo: null, users: null, unit: null, busy: false, timer: null, pendTimer: null, lastOk: 0 };
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function h(tag, attrs) {
+    var el = document.createElement(tag), a = attrs || {};
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "class") el.className = v;
+      else if (k === "style") el.style.cssText = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, "");
+      else el.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, kid) {
+    if (kid === null || kid === undefined || kid === false) return;
+    if (Array.isArray(kid)) { kid.forEach(function (k) { add(el, k); }); return; }
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+  function fmt(n) { return Number(n || 0).toLocaleString("en"); }
+  function pct(a, b) { return b ? Math.round((a / b) * 1000) / 10 : 0; }
+  function show(el, on) { el.classList.toggle("hidden", !on); }
+  function toast(t) { var el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove("show"); }, 2800); }
+  function store(op, key, val) {
+    try { if (op === "get") return sessionStorage.getItem(key); if (op === "set") sessionStorage.setItem(key, val); else sessionStorage.removeItem(key); } catch (e) { /* storage can be blocked */ }
+    return null;
+  }
+  function jwtExp(t) {
+    try { var p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return Number(p.exp) * 1000; } catch (e) { return 0; }
+  }
+  function showError(id, msg) { var el = $(id); el.textContent = msg || ""; show(el, !!msg); }
+
+  /* ---------- server calls ---------- */
+  function api(action, payload) {
+    if (!CFG.scriptUrl) return Promise.reject({ code: "config", message: "The server address is missing in config.js." });
+    var body = Object.assign({}, payload || {}, { action: action, token: S.token });
+    return fetch(CFG.scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), redirect: "follow" })
+      .then(function (res) { return res.json(); }, function () { throw { code: "network", message: "Cannot reach the server. Check your connection." }; })
+      .then(function (data) {
+        if (!data || data.ok !== true) {
+          var err = { code: (data && data.error) || "server", message: (data && data.message) || "The server sent an unexpected reply." };
+          if (err.code === "auth") { signOut(err.message); }
+          throw err;
+        }
+        S.lastOk = Date.now();
+        return data;
+      }, function (e) {
+        if (e && e.code) throw e;
+        throw { code: "server", message: "The server sent an unexpected reply." };
+      });
+  }
+  function connState(ok, text) {
+    var c = $("#chip-conn"); c.className = "chip " + (ok ? "live" : "off"); $("#conn-text").textContent = text;
+  }
+
+  /* ---------- sign in ---------- */
+  function gsiReady() { return window.google && window.google.accounts && window.google.accounts.id; }
+  function startGsi() {
+    if (!CFG.googleClientId || !CFG.scriptUrl) {
+      var w = $("#setup-warn"); w.textContent = "This site is not set up yet. Open config.js and fill in googleClientId and scriptUrl, as the setup guide says."; show(w, true); return;
+    }
+    var tries = 0, t = setInterval(function () {
+      if (gsiReady()) {
+        clearInterval(t);
+        window.google.accounts.id.initialize({ client_id: CFG.googleClientId, callback: onCredential, auto_select: true, cancel_on_tap_outside: false });
+        window.google.accounts.id.renderButton($("#gbtn"), { theme: "outline", size: "large", text: "signin_with", width: 280 });
+      } else if (++tries > 100) {
+        clearInterval(t); showError("#signin-error", "Google sign in did not load. Check your connection or any content blocker, then reload.");
+      }
+    }, 100);
+  }
+  function onCredential(resp) {
+    if (!resp || !resp.credential) return;
+    S.token = resp.credential; store("set", "token", S.token);
+    scheduleRefresh();
+    // A renewed token during an active session just replaces the old one.
+    if (S.user && S.user.status === "Active" && S.user.role) { connState(true, "Live " + new Date().toLocaleTimeString()); return; }
+    showError("#signin-error", "");
+    enter();
+  }
+  function promptGoogle() { try { if (gsiReady()) window.google.accounts.id.prompt(); } catch (e) { /* ignore */ } }
+  function scheduleRefresh() {
+    clearTimeout(S.renewTimer);
+    var exp = jwtExp(S.token); if (!exp) return;
+    S.renewTimer = setTimeout(promptGoogle, Math.max(30000, exp - Date.now() - 5 * 60 * 1000));
+  }
+  function screens(which) {
+    ["signin", "pending", "blocked"].forEach(function (n) { show($("#screen-" + n), n === which); });
+    var app = which === "app";
+    show($("#tabsbar"), app);
+    ["live", "enter", "units", "team", "users", "tools"].forEach(function (v) { if (!app) show($("#v-" + v), false); });
+    show($("#chip-user"), which !== "signin"); show($("#btn-signout"), which !== "signin");
+  }
+  function signOut(msg) {
+    clearInterval(S.timer); clearInterval(S.pendTimer); clearTimeout(S.renewTimer);
+    S.token = null; S.user = null; S.results = S.catalog = S.units = S.geo = S.users = null; S.unit = null; S.tab = null;
+    store("del", "token");
+    try { if (gsiReady()) window.google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
+    screens("signin"); connState(false, "Not signed in");
+    showError("#signin-error", typeof msg === "string" ? msg : "");
+    if (msg) promptGoogle(); // an expired session can often sign back in without a click
+  }
+  function enter() {
+    connState(false, "Connecting");
+    return api("me").then(function (d) {
+      S.user = d.user; S.roles = d.roles || [];
+      $("#chip-user").textContent = S.user.name + (S.user.role ? " · " + S.user.role : "");
+      if (S.user.status === "Blocked") { screens("blocked"); connState(false, "Access off"); return; }
+      if (S.user.status !== "Active" || !S.user.role) { showPending(); return; }
+      startApp();
+    }).catch(function (e) {
+      if (e.code === "auth") return;
+      screens("signin"); showError("#signin-error", e.message);
+    });
+  }
+
+  /* ---------- pending ---------- */
+  function showPending() {
+    screens("pending"); connState(true, "Signed in");
+    $("#pending-who").textContent = S.user.name + " (" + S.user.email + ")";
+    $("#pending-note").value = S.user.note || "";
+    clearInterval(S.pendTimer);
+    S.pendTimer = setInterval(function () { if (!document.hidden) recheck(true); }, 20000);
+  }
+  function recheck(quiet) {
+    return api("me").then(function (d) {
+      S.user = d.user;
+      if (S.user.status === "Active" && S.user.role) { clearInterval(S.pendTimer); $("#chip-user").textContent = S.user.name + " · " + S.user.role; startApp(); }
+      else if (S.user.status === "Blocked") { clearInterval(S.pendTimer); screens("blocked"); }
+      else if (!quiet) $("#pending-status").textContent = "Still waiting. Ask your administrator to approve you.";
+    }).catch(function (e) { if (!quiet) $("#pending-status").textContent = e.message; });
+  }
+
+  /* ---------- app shell ---------- */
+  function tabsFor(role) {
+    var t = [["live", "Live results"]];
+    if (role !== "Party viewer") t.push(["enter", "Enter result"]);
+    t.push(["units", role === "Agent" ? "My entries" : "Reported units"]);
+    if (role === "Administrator" || role === "Branch leader") t.push(["team", "Team"]);
+    if (role === "Administrator") { t.push(["users", "Users"]); t.push(["tools", "Admin tools"]); }
+    return t;
+  }
+  function startApp() {
+    clearInterval(S.pendTimer);
+    screens("app");
+    var list = $("#tablist"); clear(list);
+    tabsFor(S.user.role).forEach(function (t) {
+      list.append(h("button", { class: "tab", role: "tab", type: "button", "data-tab": t[0], "aria-selected": "false", onclick: function () { showTab(t[0]); } }, t[1]));
+    });
+    showTab("live");
+    clearInterval(S.timer);
+    S.timer = setInterval(function () { if (!document.hidden && S.user) refresh(true); }, POLL_MS);
+  }
+  function showTab(name) {
+    S.tab = name;
+    ["live", "enter", "units", "team", "users", "tools"].forEach(function (v) { show($("#v-" + v), v === name); });
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.setAttribute("aria-selected", b.getAttribute("data-tab") === name ? "true" : "false"); });
+    if (name === "enter") initEnter();
+    if (name === "tools") initTools();
+    refresh(false);
+  }
+  function refresh(quiet) {
+    var t = S.tab, p;
+    if (t === "live" || t === "team") p = loadResults();
+    else if (t === "units") p = loadUnits();
+    else if (t === "users") p = quiet ? Promise.resolve() : loadUsers();
+    else p = Promise.resolve();
+    return p.then(function () { connState(true, "Live " + new Date().toLocaleTimeString()); }, function (e) {
+      if (e.code === "auth") return;
+      connState(false, e.code === "network" ? "Offline, showing last data" : "Problem");
+      if (!quiet) { var box = t === "units" ? null : (t === "users" ? "#users-error" : "#live-error"); if (box) showError(box, e.message); }
+    });
+  }
+
+  /* ---------- live results ---------- */
+  function loadResults() {
+    return api("results").then(function (d) { S.results = d; showError("#live-error", ""); renderLive(); renderTeam(); });
+  }
+  function sum(list) {
+    var a = { pus: 0, rep: 0, reg: 0, acc: 0, rej: 0, v: {} };
+    PARTIES.forEach(function (p) { a.v[p.id] = 0; });
+    list.forEach(function (x) { a.pus += x.pus; a.rep += x.rep; a.reg += x.reg; a.acc += x.acc; a.rej += x.rej; PARTIES.forEach(function (p) { a.v[p.id] += x.v[p.id]; }); });
+    return a;
+  }
+  function leaderOf(a) {
+    var best = null, top = 0;
+    PARTIES.forEach(function (p) { if (a.v[p.id] > top) { top = a.v[p.id]; best = p; } });
+    return best;
+  }
+  function renderLive() {
+    var r = S.results; if (!r) return;
+    var t = sum(r.lgas), valid = 0; PARTIES.forEach(function (p) { valid += t.v[p.id]; });
+    var lead = leaderOf(t);
+    var tiles = $("#tiles"); clear(tiles);
+    PARTIES.forEach(function (p) {
+      var share = pct(t.v[p.id], valid);
+      tiles.append(h("div", { class: "tile" },
+        h("div", { class: "tile-top" }, h("span", null, h("span", { class: "sw", style: "background:" + p.color }), p.id), lead && lead.id === p.id ? h("span", { class: "lead" }, "Leading") : null),
+        h("div", { class: "tile-num" }, fmt(t.v[p.id])),
+        h("div", { class: "bar", "aria-hidden": "true" }, h("span", { style: "width:" + share + "%;background:" + p.color })),
+        h("div", { class: "tile-sub" }, share + "% of valid votes")));
+    });
+    var strip = $("#strip"); clear(strip);
+    [["Units reported", fmt(t.rep) + " of " + fmt(t.pus)], ["Progress", pct(t.rep, t.pus) + "%"], ["Registered", fmt(t.reg)], ["Accredited", fmt(t.acc)],
+     ["Turnout", pct(t.acc, t.reg) + "%"], ["Valid votes", fmt(valid)], ["Rejected", fmt(t.rej)]].forEach(function (x) {
+      strip.append(h("div", null, h("div", { class: "k" }, x[0]), h("div", { class: "v" }, x[1])));
+    });
+    var fw = $("#fix-warn");
+    if (r.fixing) { fw.textContent = r.fixing + " row" + (r.fixing === 1 ? "" : "s") + " in the sheet have figures that do not add up and are not counted yet."; show(fw, true); } else show(fw, false);
+    $("#lga-table").replaceChildren(aggTable(r.lgas, "LGA"));
+    // ward filter
+    var sel = $("#ward-lga"), keep = sel.value, names = r.lgas.map(function (l) { return l.name; }).sort();
+    if (sel.options.length !== names.length + 1 || names.some(function (n, i) { return sel.options[i + 1].value !== n; })) {
+      clear(sel); sel.append(h("option", { value: "" }, "All LGAs")); names.forEach(function (n) { sel.append(h("option", { value: n }, n)); }); sel.value = names.indexOf(keep) >= 0 ? keep : "";
+    }
+    var wl = r.wards.filter(function (w) { return !sel.value || w.lga === sel.value; });
+    $("#ward-table").replaceChildren(aggTable(wl, "Ward", true));
+  }
+  function aggTable(rows, label, withLga) {
+    if (!rows.length) return h("p", { class: "empty" }, "Nothing to show yet.");
+    var head = h("tr", null, h("th", { class: "l" }, label), withLga ? h("th", { class: "l" }, "LGA") : null, h("th", null, "Reported"),
+      h("th", null, "Accredited"), PARTIES.map(function (p) { return h("th", null, p.id); }), h("th", null, "Rejected"), h("th", { class: "l" }, "Leading"));
+    var body = h("tbody");
+    rows.slice().sort(function (a, b) { return (a.lga || "").localeCompare(b.lga || "") || a.name.localeCompare(b.name); }).forEach(function (a) {
+      var lead = leaderOf(a);
+      body.append(h("tr", null, h("td", { class: "l" }, a.name), withLga ? h("td", { class: "l" }, a.lga) : null,
+        h("td", { class: "num prog" }, a.rep + " / " + a.pus, h("span", { class: "mini" }, h("span", { style: "width:" + pct(a.rep, a.pus) + "%;display:block" }))),
+        h("td", { class: "num" }, fmt(a.acc)), PARTIES.map(function (p) { return h("td", { class: "num" }, fmt(a.v[p.id])); }), h("td", { class: "num" }, fmt(a.rej)),
+        h("td", { class: "l" }, lead ? h("span", { class: "pill", style: "background:" + lead.color }, lead.id) : h("span", { class: "pill none" }, "None"))));
+    });
+    return h("table", null, h("thead", null, head), body);
+  }
+  function renderTeam() {
+    var r = S.results; if (!r) return;
+    var st = $("#staff-table");
+    st.replaceChildren(r.staff.length ? h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Name"), h("th", null, "Units entered"))),
+      h("tbody", null, r.staff.map(function (s) { return h("tr", null, h("td", { class: "l" }, s.by), h("td", { class: "num" }, fmt(s.count))); }))) : h("p", { class: "empty" }, "No results entered yet."));
+    var todo = r.wards.filter(function (w) { return w.pus - w.rep > 0; }).sort(function (a, b) { return (b.pus - b.rep) - (a.pus - a.rep); }).slice(0, 20);
+    $("#todo-table").replaceChildren(todo.length ? h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Ward"), h("th", { class: "l" }, "LGA"), h("th", null, "Left"), h("th", null, "Reported"))),
+      h("tbody", null, todo.map(function (w) { return h("tr", null, h("td", { class: "l" }, w.name), h("td", { class: "l" }, w.lga), h("td", { class: "num" }, fmt(w.pus - w.rep)), h("td", { class: "num" }, w.rep + " / " + w.pus)); }))) : h("p", { class: "empty" }, "Every ward in your area has reported."));
+  }
+
+  /* ---------- units ---------- */
+  function loadUnits() {
+    var q = $("#units-q").value.trim();
+    return api("units", { q: q, mine: S.user.role === "Agent" }).then(function (d) { S.units = d; renderUnits(); });
+  }
+  function renderUnits() {
+    var d = S.units; if (!d) return;
+    $("#units-title").textContent = S.user.role === "Agent" ? "My entries" : "Reported units";
+    $("#units-note").textContent = d.total > d.units.length ? "Showing " + d.units.length + " of " + fmt(d.total) + ". Search to narrow it down." : fmt(d.total) + " unit" + (d.total === 1 ? "" : "s") + ".";
+    var showBy = d.units.some(function (u) { return u.by; }), canOpen = S.user.role !== "Party viewer";
+    if (!d.units.length) { $("#units-table").replaceChildren(h("p", { class: "empty" }, "No results yet.")); return; }
+    var head = h("tr", null, h("th", { class: "l" }, "LGA"), h("th", { class: "l" }, "Ward"), h("th", { class: "l" }, "Unit"), h("th", null, "Accredited"),
+      PARTIES.map(function (p) { return h("th", null, p.id); }), h("th", null, "Rejected"), showBy ? h("th", { class: "l" }, "Entered by") : null, canOpen ? h("th", null, "") : null);
+    var body = h("tbody");
+    d.units.forEach(function (u) {
+      var editable = canOpen && (S.user.role !== "Agent" || u.mine);
+      body.append(h("tr", null, h("td", { class: "l" }, u.l), h("td", { class: "l" }, u.w), h("td", { class: "l" }, u.c + " " + u.n), h("td", { class: "num" }, fmt(u.acc)),
+        PARTIES.map(function (p) { return h("td", { class: "num" }, fmt(u.v[p.id])); }), h("td", { class: "num" }, fmt(u.rej)), showBy ? h("td", { class: "l" }, u.by) : null,
+        canOpen ? h("td", null, editable ? h("button", { class: "btn small", type: "button", onclick: function () { openUnit(u.k); } }, "Open") : "") : null));
+    });
+    $("#units-table").replaceChildren(h("table", null, h("thead", null, head), body));
+  }
+  function openUnit(k) { S.openKey = k; showTab("enter"); }
+
+  /* ---------- enter a result ---------- */
+  function initEnter() {
+    buildFigGrid();
+    if (S.catalog) { fillLgas(); applyOpenKey(); return; }
+    showError("#enter-error", "");
+    api("catalog").then(function (d) { S.catalog = d.units; fillLgas(); applyOpenKey(); }, function (e) { if (e.code !== "auth") showError("#enter-error", e.message); });
+  }
+  function buildFigGrid() {
+    var g = $("#fig-grid"); if (g.firstChild) return;
+    function num(id, label, sw) {
+      return h("label", { class: "party" }, h("span", null, sw ? h("span", { class: "sw", style: "background:" + sw }) : null, label),
+        h("input", { type: "number", id: id, min: "0", step: "1", inputmode: "numeric", oninput: checkFigures }));
+    }
+    g.append(num("f-reg", "Registered"), num("f-acc", "Accredited"));
+    PARTIES.forEach(function (p) { g.append(num("f-" + p.id, p.id, p.color)); });
+    g.append(num("f-rej", "Rejected"));
+    $("#e-lga").addEventListener("change", function () { fillWards(); });
+    $("#e-ward").addEventListener("change", function () { fillPus(); });
+    $("#e-pu").addEventListener("change", function () { onPu(); });
+    $("#btn-submit").addEventListener("click", submitResult);
+    $("#btn-random").addEventListener("click", randomFill);
+    $("#btn-next").addEventListener("click", nextUnreported);
+    $("#btn-clearfig").addEventListener("click", function () { clearFigures(); checkFigures(); });
+  }
+  function opts(sel, items, keep, blank) {
+    clear(sel); if (blank) sel.append(h("option", { value: "" }, blank));
+    items.forEach(function (it) { sel.append(h("option", { value: it[0] }, it[1])); });
+    sel.value = items.some(function (it) { return it[0] === keep; }) ? keep : (blank ? "" : (items[0] ? items[0][0] : ""));
+  }
+  function uniq(list) { return list.filter(function (x, i) { return list.indexOf(x) === i; }); }
+  function fillLgas() {
+    var lgas = uniq(S.catalog.map(function (u) { return u[1]; })).sort();
+    opts($("#e-lga"), lgas.map(function (l) { return [l, l]; }), $("#e-lga").value);
+    fillWards();
+  }
+  function fillWards() {
+    var lga = $("#e-lga").value, wards = uniq(S.catalog.filter(function (u) { return u[1] === lga; }).map(function (u) { return u[2]; })).sort();
+    opts($("#e-ward"), wards.map(function (w) { return [w, w]; }), $("#e-ward").value);
+    fillPus();
+  }
+  function fillPus() {
+    var lga = $("#e-lga").value, ward = $("#e-ward").value;
+    var list = S.catalog.filter(function (u) { return u[1] === lga && u[2] === ward; }).sort(function (a, b) { return a[3].localeCompare(b[3]); });
+    opts($("#e-pu"), list.map(function (u) { return [u[0], u[3] + " " + u[4] + (u[5] ? "  (reported)" : "")]; }), $("#e-pu").value);
+    onPu();
+  }
+  function catEntry(k) { for (var i = 0; i < S.catalog.length; i++) if (S.catalog[i][0] === k) return S.catalog[i]; return null; }
+  function setFig(id, v) { $("#" + id).value = v === null || v === undefined ? "" : v; }
+  function clearFigures() { ["reg", "acc", "rej"].concat(PARTIES.map(function (p) { return p.id; })).forEach(function (x) { setFig("f-" + x, ""); }); }
+  function onPu() {
+    var k = $("#e-pu").value, line = $("#unit-line"); S.unit = null; clearFigures();
+    if (!k) { line.textContent = "No polling units in your area."; checkFigures(); return; }
+    var c = catEntry(k);
+    if (!c[5]) { S.unit = { k: k, reported: false, editable: true }; line.textContent = "Not reported yet."; checkFigures(); return; }
+    line.textContent = "Loading the saved result…";
+    api("unit", { k: k }).then(function (d) {
+      if ($("#e-pu").value !== k) return;
+      var r = d.result; if (!r) { S.unit = { k: k, reported: false, editable: true }; line.textContent = "Not reported yet."; checkFigures(); return; }
+      var mine = r.by === S.user.name, editable = S.user.role !== "Agent" || mine;
+      S.unit = { k: k, reported: true, editable: editable, by: r.by };
+      setFig("f-reg", r.reg); setFig("f-acc", r.acc); setFig("f-rej", r.rej); PARTIES.forEach(function (p) { setFig("f-" + p.id, r.v[p.id]); });
+      line.textContent = editable ? "Already reported by " + (r.by || "someone") + ". Submitting again replaces it." : "Reported by " + r.by + ". Ask your branch leader if it needs correcting.";
+      checkFigures();
+    }, function (e) { if (e.code !== "auth") line.textContent = e.message; });
+  }
+  function applyOpenKey() {
+    var k = S.openKey; S.openKey = null; if (!k) return;
+    var c = catEntry(k); if (!c) return;
+    $("#e-lga").value = c[1]; fillWards(); $("#e-ward").value = c[2]; fillPus(); $("#e-pu").value = k; onPu();
+  }
+  function readFig() {
+    var o = { v: {} }, empty = false;
+    function g(id) { var s = $("#" + id).value.trim(); if (s === "") { empty = true; return null; } return Number(s); }
+    o.reg = g("f-reg"); o.acc = g("f-acc"); o.rej = g("f-rej");
+    PARTIES.forEach(function (p) { o.v[p.id] = g("f-" + p.id); });
+    o.empty = empty; return o;
+  }
+  function problems(f) {
+    var errs = [], all = [f.reg, f.acc, f.rej].concat(PARTIES.map(function (p) { return f.v[p.id]; }));
+    if (f.empty) { errs.push("Fill every figure. Use 0 where a party had no votes."); return errs; }
+    if (all.some(function (n) { return !isFinite(n) || Math.floor(n) !== n || n < 0; })) { errs.push("Every figure must be a whole number of 0 or more."); return errs; }
+    var votes = 0; PARTIES.forEach(function (p) { votes += f.v[p.id]; });
+    if (f.acc > f.reg) errs.push("Accredited (" + fmt(f.acc) + ") is more than registered (" + fmt(f.reg) + ").");
+    if (votes + f.rej > f.acc) errs.push("Valid votes plus rejected (" + fmt(votes + f.rej) + ") is more than accredited (" + fmt(f.acc) + ").");
+    return errs;
+  }
+  function checkFigures() {
+    var f = readFig(), box = $("#fig-check"), btn = $("#btn-submit"), any = !f.empty || [f.reg, f.acc, f.rej].some(function (x) { return x !== null; }) || PARTIES.some(function (p) { return f.v[p.id] !== null; });
+    var errs = problems(f), ready = !errs.length && S.unit && S.unit.editable && !S.busy;
+    if (!any) { show(box, false); }
+    else {
+      show(box, true); box.className = "check " + (errs.length ? "err" : "ok"); clear(box);
+      if (errs.length) box.append(h("ul", null, errs.map(function (e) { return h("li", null, e); })));
+      else { var votes = 0; PARTIES.forEach(function (p) { votes += f.v[p.id]; }); box.append("Looks right. Valid votes " + fmt(votes) + ", rejected " + fmt(f.rej) + ", accredited " + fmt(f.acc) + "."); }
+    }
+    btn.disabled = !ready;
+  }
+  function randomFigures() {
+    var reg = 180 + Math.floor(Math.random() * 600), acc = Math.floor(reg * (0.38 + Math.random() * 0.36)), rej = Math.floor(acc * (0.004 + Math.random() * 0.03));
+    var valid = acc - rej, base = [0.34, 0.30, 0.14, 0.22], left = valid, v = {};
+    PARTIES.forEach(function (p, i) {
+      if (i === PARTIES.length - 1) { v[p.id] = left; return; }
+      var s = Math.max(0, Math.min(left, Math.round(valid * base[i] * (0.8 + Math.random() * 0.4)))); v[p.id] = s; left -= s;
+    });
+    return { reg: reg, acc: acc, rej: rej, v: v };
+  }
+  function randomFill() {
+    var r = randomFigures(); setFig("f-reg", r.reg); setFig("f-acc", r.acc); setFig("f-rej", r.rej); PARTIES.forEach(function (p) { setFig("f-" + p.id, r.v[p.id]); }); checkFigures();
+  }
+  function submitResult() {
+    var f = readFig(); if (problems(f).length || !S.unit || !S.unit.editable) return;
+    var k = S.unit.k; S.busy = true; $("#btn-submit").disabled = true; showError("#enter-error", "");
+    api("submit", { k: k, reg: f.reg, acc: f.acc, rej: f.rej, v: f.v }).then(function (d) {
+      S.busy = false;
+      var c = catEntry(k); if (c) { c[5] = 1; c[6] = 1; }
+      toast(d.replaced ? "Result replaced" : "Result saved");
+      var moved = nextInWard(k);
+      fillPus(); if (moved) { $("#e-pu").value = moved; onPu(); }
+      if (S.tab === "enter") loadResults().catch(function () {});
+    }, function (e) { S.busy = false; if (e.code !== "auth") showError("#enter-error", e.message); checkFigures(); });
+  }
+  function nextInWard(k) {
+    var c = catEntry(k); if (!c) return null;
+    var list = S.catalog.filter(function (u) { return u[1] === c[1] && u[2] === c[2] && !u[5]; }).sort(function (a, b) { return a[3].localeCompare(b[3]); });
+    return list.length ? list[0][0] : null;
+  }
+  function nextUnreported() {
+    var cur = $("#e-pu").value, c = catEntry(cur), pick = null;
+    function first(fn) { var l = S.catalog.filter(function (u) { return !u[5] && u[0] !== cur && fn(u); }).sort(function (a, b) { return (a[1] + a[2] + a[3]).localeCompare(b[1] + b[2] + b[3]); }); return l.length ? l[0] : null; }
+    if (c) pick = first(function (u) { return u[1] === c[1] && u[2] === c[2]; }) || first(function (u) { return u[1] === c[1]; });
+    pick = pick || first(function () { return true; });
+    if (!pick) { toast("Every polling unit in your area has a result."); return; }
+    S.openKey = pick[0]; applyOpenKey();
+  }
+
+  /* ---------- users ---------- */
+  function loadUsers() {
+    return api("users").then(function (d) { S.users = d; S.geo = d.geo; showError("#users-error", ""); renderUsers(); });
+  }
+  function renderUsers() {
+    var d = S.users; if (!d) return;
+    var order = { Pending: 0, Active: 1, Blocked: 2 };
+    var list = d.users.slice().sort(function (a, b) { return (order[a.status] - order[b.status]) || a.name.localeCompare(b.name); });
+    var body = h("tbody");
+    list.forEach(function (u) {
+      var scope = u.role === "Branch leader" ? u.branch : (u.role === "Agent" ? (u.wards || u.branch) : (u.role ? "Everything" : ""));
+      body.append(h("tr", null, h("td", { class: "l" }, u.name || u.email), h("td", { class: "l" }, u.email), h("td", { class: "l" }, u.role || ""),
+        h("td", { class: "l", style: "white-space:normal;max-width:300px" }, scope), h("td", { class: "l" }, h("span", { class: "pill " + u.status.toLowerCase() }, u.status)),
+        h("td", { class: "l", style: "white-space:normal;max-width:240px" }, u.note), h("td", null, h("button", { class: "btn small", type: "button", onclick: function () { editUser(u); } }, u.status === "Pending" ? "Approve" : "Edit"))));
+    });
+    $("#users-table").replaceChildren(h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Name"), h("th", { class: "l" }, "Email"), h("th", { class: "l" }, "Role"),
+      h("th", { class: "l" }, "Area"), h("th", { class: "l" }, "Status"), h("th", { class: "l" }, "Note"), h("th", null, ""))), body));
+  }
+  function editUser(u) {
+    var box = $("#user-editor"), geo = S.geo || {}, lgas = Object.keys(geo).sort();
+    var role = u.role || "Agent", status = u.status === "Pending" ? "Active" : u.status;
+    var branchSet = {}, wardSet = {};
+    String(u.branch || "").split(";").forEach(function (x) { if (x.trim()) branchSet[x.trim()] = true; });
+    String(u.wards || "").split(";").forEach(function (x) { if (x.trim()) wardSet[x.trim()] = true; });
+    var nameIn = h("input", { type: "text", id: "ue-name", value: u.name || "", maxlength: "80" });
+    var roleSel = h("select", { id: "ue-role" }, S.roles.map(function (r) { return h("option", { value: r }, r); })); roleSel.value = role;
+    var statSel = h("select", { id: "ue-status" }, ["Active", "Pending", "Blocked"].map(function (s) { return h("option", { value: s }, s); })); statSel.value = status;
+    var branchBox = h("div", { class: "checks", id: "ue-branch" }, lgas.map(function (l) {
+      var cb = h("input", { type: "checkbox", value: l }); cb.checked = !!branchSet[l]; return h("label", null, cb, l);
+    }));
+    var wardBox = h("div", { id: "ue-wards" }, lgas.map(function (l) {
+      var inner = h("div", { class: "checks" }, (geo[l] || []).slice().sort().map(function (w) {
+        var key = l + " / " + w, cb = h("input", { type: "checkbox", value: key }); cb.checked = !!wardSet[key]; return h("label", null, cb, w);
+      }));
+      var det = h("details", { class: "lgadet" }, h("summary", null, l), inner); if (Object.keys(wardSet).some(function (k) { return k.indexOf(l + " / ") === 0; })) det.open = true; return det;
+    }));
+    var hint = h("p", { class: "note", id: "ue-hint" });
+    var status2 = h("p", { class: "status", id: "ue-status-msg", role: "status" });
+    var errBox = h("div", { class: "errbox hidden", id: "ue-error", role: "alert" });
+    var branchWrap = h("div", { id: "ue-branch-wrap" }, h("h3", null, "LGAs"), branchBox);
+    var wardWrap = h("div", { id: "ue-ward-wrap" }, h("h3", null, "Wards (optional for agents)"), wardBox);
+    function sync() {
+      var r = roleSel.value;
+      show(branchWrap, r === "Branch leader" || r === "Agent"); show(wardWrap, r === "Agent");
+      hint.textContent = r === "Administrator" ? "Administrators see and manage everything." : r === "Party viewer" ? "Party viewers see all results and units but no staff names, and cannot enter results." :
+        r === "Branch leader" ? "Branch leaders see, enter and correct results in the LGAs ticked here." : "Agents enter results for the wards ticked below. With no wards ticked, they can enter for the LGAs ticked above. They can only replace their own entries.";
+    }
+    roleSel.addEventListener("change", sync); sync();
+    var save = h("button", { class: "btn primary", type: "button", onclick: function () {
+      save.disabled = true; showError("#ue-error", "");
+      function ticked(root) { return Array.prototype.map.call(root.querySelectorAll("input:checked"), function (i) { return i.value; }); }
+      var r = roleSel.value, payload = { email: u.email, name: nameIn.value.trim() || u.name, role: r, status: statSel.value, branch: "", wards: "" };
+      if (r === "Branch leader" || r === "Agent") payload.branch = ticked(branchBox).join("; ");
+      if (r === "Agent") payload.wards = ticked(wardBox).join("; ");
+      if (r === "Branch leader" && !payload.branch && payload.status === "Active") { showError("#ue-error", "Tick at least one LGA for a branch leader."); save.disabled = false; return; }
+      if (r === "Agent" && !payload.branch && !payload.wards && payload.status === "Active") { showError("#ue-error", "Tick at least one ward or LGA for an agent."); save.disabled = false; return; }
+      api("setUser", payload).then(function () { toast("Saved"); show(box, false); loadUsers(); }, function (e) { save.disabled = false; if (e.code !== "auth") showError("#ue-error", e.message); });
+    } }, "Save");
+    clear(box);
+    box.append(h("h2", null, u.status === "Pending" ? "Approve " + (u.name || u.email) : "Edit " + (u.name || u.email)), h("p", { class: "sub" }, u.email),
+      errBox, h("div", { class: "grid3" }, h("label", null, "Name", nameIn), h("label", null, "Role", roleSel), h("label", null, "Status", statSel)), hint, branchWrap, wardWrap,
+      h("div", { class: "actions" }, save, h("button", { class: "btn", type: "button", onclick: function () { show(box, false); } }, "Cancel")), status2);
+    show(box, true); box.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /* ---------- admin tools ---------- */
+  function initTools() {
+    var link = CFG.sheetUrl; show($("#sheet-panel"), !!link);
+    if (link) { var a = $("#sheet-link"); a.href = link; a.textContent = "Open the Google Sheet"; }
+    if (initTools.done) return; initTools.done = true;
+    $("#reset-word").addEventListener("input", function () { $("#btn-reset").disabled = $("#reset-word").value.trim() !== "RESET"; });
+    $("#btn-sim").addEventListener("click", function () {
+      var n = Math.max(1, Math.min(100, Number($("#sim-n").value) || 1)), b = $("#btn-sim"); b.disabled = true; $("#sim-status").textContent = "Adding…";
+      api("batchRandom", { n: n }).then(function (d) { $("#sim-status").textContent = d.done + " unit" + (d.done === 1 ? "" : "s") + " filled. " + fmt(d.left) + " still open."; S.catalog = null; }, function (e) { $("#sim-status").textContent = e.message; }).then(function () { b.disabled = false; });
+    });
+    $("#btn-reset").addEventListener("click", function () {
+      var b = $("#btn-reset"); b.disabled = true; $("#reset-status").textContent = "Clearing…";
+      api("clearAll", { confirm: $("#reset-word").value.trim() }).then(function () { $("#reset-status").textContent = "All results cleared."; $("#reset-word").value = ""; S.catalog = null; S.results = null; toast("All results cleared"); },
+        function (e) { $("#reset-status").textContent = e.message; b.disabled = false; });
+    });
+  }
+
+  /* ---------- wire up ---------- */
+  function init() {
+    $("#btn-signout").addEventListener("click", function () { signOut(""); });
+    $("#btn-pending-out").addEventListener("click", function () { signOut(""); });
+    $("#btn-blocked-out").addEventListener("click", function () { signOut(""); });
+    $("#btn-recheck").addEventListener("click", function () { recheck(false); });
+    $("#btn-note").addEventListener("click", function () {
+      api("requestAccess", { note: $("#pending-note").value }).then(function () { $("#pending-status").textContent = "Note sent."; }, function (e) { $("#pending-status").textContent = e.message; });
+    });
+    $("#ward-lga").addEventListener("change", renderLive);
+    var t; $("#units-q").addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { loadUnits().catch(function () {}); }, 300); });
+    screens("signin");
+    var saved = store("get", "token");
+    if (saved && jwtExp(saved) > Date.now() + 60000 && CFG.scriptUrl) { S.token = saved; scheduleRefresh(); enter(); }
+    startGsi();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+
+</script>
+</body>
+</html>
