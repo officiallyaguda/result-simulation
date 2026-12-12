@@ -159,6 +159,7 @@ details.lgadet summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .loginform { display: grid; gap: 12px; }
 .orline { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .1em; }
 .orline::before, .orline::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; user-select: all; }
 .credbox { font: 600 17px/1.7 ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; user-select: all; word-break: break-all; }
 main.wrap { grid-template-columns: minmax(0, 1fr); }
 section, .panel { min-width: 0; }
@@ -304,7 +305,7 @@ section, .panel { min-width: 0; }
   <section id="v-users" class="hidden">
     <div class="panel hidden" id="cred-card"></div>
     <div class="panel"><h2>People</h2><p class="sub">Create a login for someone, or approve a person who signed in with Google. Each person gets a role and an area.</p>
-      <div class="actions" style="margin:0 0 12px"><button class="btn primary" id="btn-newlogin" type="button">Create a login</button></div><div class="errbox hidden" id="users-error" role="alert"></div><div class="scroll" id="users-table"></div></div>
+      <div class="actions" style="margin:0 0 12px"><button class="btn primary" id="btn-newlogin" type="button">Create a login</button> <button class="btn" id="btn-bulklogin" type="button">Create many logins</button></div><div class="errbox hidden" id="users-error" role="alert"></div><div class="scroll" id="users-table"></div></div>
     <div class="panel hidden" id="user-editor"></div>
   </section>
 
@@ -803,7 +804,7 @@ section, .panel { min-width: 0; }
     $("#users-table").replaceChildren(h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Name"), h("th", { class: "l" }, "Login"), h("th", { class: "l" }, "Role"),
       h("th", { class: "l" }, "Area"), h("th", { class: "l" }, "Status"), h("th", { class: "l" }, "Note"), h("th", null, ""))), body));
   }
-  function editUser(u) {
+  function editUser(u, bulk) {
     var isNew = !u.email, box = $("#user-editor"), geo = S.geo || {}, lgas = Object.keys(geo).sort();
     var role = u.role || "Agent", status = u.status === "Pending" ? "Active" : (u.status || "Active");
     var branchSet = {}, wardSet = {};
@@ -822,6 +823,12 @@ section, .panel { min-width: 0; }
       var det = h("details", { class: "lgadet" }, h("summary", null, l), inner); if (Object.keys(wardSet).some(function (k) { return k.indexOf(l + " / ") === 0; })) det.open = true; return det;
     }));
     var userIn = h("input", { type: "text", id: "ue-username", placeholder: "Leave empty to create one", maxlength: "24", autocapitalize: "none" });
+    var pwIn = h("input", { type: "text", id: "ue-password", placeholder: "Leave empty to make one", maxlength: "64", autocomplete: "off", autocapitalize: "none" });
+    var bulkIn = h("textarea", { id: "ue-bulk", rows: "8", spellcheck: "false", placeholder: "One person per line: name, username, password\nUsername and password are optional.\n\nAda Okon\nBassey Etim, bassey.e\nCy Ita, cy.ita, MyOwnPass1" });
+    var pwMode = h("select", { id: "ue-pwmode" }, h("option", { value: "random" }, "A different random password for each person"), h("option", { value: "same" }, "One password I choose, for everyone"));
+    var sharedIn = h("input", { type: "text", id: "ue-sharedpw", placeholder: "At least 8 characters", maxlength: "64", autocomplete: "off", autocapitalize: "none" });
+    var sharedWrap = h("label", { class: "hidden", id: "ue-shared-wrap" }, "Password for everyone", sharedIn);
+    pwMode.addEventListener("change", function () { show(sharedWrap, pwMode.value === "same"); });
     var hint = h("p", { class: "note", id: "ue-hint" });
     var status2 = h("p", { class: "status", id: "ue-status-msg", role: "status" });
     var errBox = h("div", { class: "errbox hidden", id: "ue-error", role: "alert" });
@@ -842,17 +849,34 @@ section, .panel { min-width: 0; }
       if (r === "Agent") payload.wards = ticked(wardBox).join("; ");
       if (r === "Branch leader" && !payload.branch && payload.status === "Active") { showError("#ue-error", "Tick at least one LGA for a branch leader."); save.disabled = false; return; }
       if (r === "Agent" && !payload.branch && !payload.wards && payload.status === "Active") { showError("#ue-error", "Tick at least one ward or LGA for an agent."); save.disabled = false; return; }
+      if (isNew && bulk) {
+        var rows = [];
+        bulkIn.value.split(/\r?\n/).forEach(function (line) {
+          if (!line.trim()) return;
+          var d = line.indexOf("\t") >= 0 ? "\t" : ",", parts = line.split(d);
+          rows.push({ name: parts[0].trim(), username: (parts[1] || "").trim(), password: parts.slice(2).join(d).trim() });
+        });
+        if (!rows.length) { showError("#ue-error", "Add at least one person."); save.disabled = false; return; }
+        if (rows.length > 100) { showError("#ue-error", "Add at most 100 people at a time."); save.disabled = false; return; }
+        var shared = pwMode.value === "same" ? sharedIn.value.trim() : "";
+        if (pwMode.value === "same" && shared.length < 8) { showError("#ue-error", "Type a password of at least 8 characters, or choose random passwords."); save.disabled = false; return; }
+        api("createLogins", { role: payload.role, branch: payload.branch, wards: payload.wards, rows: rows, password: shared }).then(function (d) {
+          show(box, false); showBulkCredentials(d.created); loadUsers();
+        }, function (e) { save.disabled = false; if (e.code !== "auth") showError("#ue-error", e.message); });
+        return;
+      }
       if (isNew) {
         if (!payload.name) { showError("#ue-error", "Enter a name."); save.disabled = false; return; }
-        payload.username = userIn.value.trim();
+        payload.username = userIn.value.trim(); payload.password = pwIn.value.trim();
         api("createLogin", payload).then(function (d) { show(box, false); showCredentials(d.username, d.password, payload.name, "Login created for "); loadUsers(); }, function (e) { save.disabled = false; if (e.code !== "auth") showError("#ue-error", e.message); });
         return;
       }
       api("setUser", payload).then(function () { toast("Saved"); show(box, false); loadUsers(); }, function (e) { save.disabled = false; if (e.code !== "auth") showError("#ue-error", e.message); });
-    } }, isNew ? "Create login" : "Save");
+    } }, isNew ? (bulk ? "Create logins" : "Create login") : "Save");
     clear(box);
-    box.append(h("h2", null, isNew ? "Create a login" : (u.status === "Pending" ? "Approve " + (u.name || u.email) : "Edit " + (u.name || u.email))), h("p", { class: "sub" }, isNew ? "The person signs in with a username and a password made here. You will see the password once." : u.email),
-      errBox, h("div", { class: "grid3" }, h("label", null, "Name", nameIn), isNew ? h("label", null, "Username (optional)", userIn) : null, h("label", null, "Role", roleSel), isNew ? null : h("label", null, "Status", statSel)), hint, branchWrap, wardWrap,
+    box.append(h("h2", null, isNew ? (bulk ? "Create many logins" : "Create a login") : (u.status === "Pending" ? "Approve " + (u.name || u.email) : "Edit " + (u.name || u.email))), h("p", { class: "sub" }, isNew ? (bulk ? "Everyone in this list gets the role and area chosen below. People can change their own password in the Account tab. You will see the passwords once." : "The person signs in with a username and a password made here. You will see the password once.") : u.email),
+      errBox, bulk ? h("div", null, h("div", { class: "grid3" }, h("label", null, "Role", roleSel), h("label", null, "Passwords", pwMode), sharedWrap), h("label", { style: "display:block;margin-top:12px" }, "People", bulkIn)) :
+        h("div", { class: "grid3" }, h("label", null, "Name", nameIn), isNew ? h("label", null, "Username (optional)", userIn) : null, isNew ? h("label", null, "Password (optional)", pwIn) : null, h("label", null, "Role", roleSel), isNew ? null : h("label", null, "Status", statSel)), hint, branchWrap, wardWrap,
       h("div", { class: "actions" }, save, h("button", { class: "btn", type: "button", onclick: function () { show(box, false); } }, "Cancel")), status2);
     show(box, true); box.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -872,9 +896,31 @@ section, .panel { min-width: 0; }
         h("button", { class: "btn", type: "button", onclick: function () { show(card, false); clear(card); } }, "Done")));
     show(card, true); card.scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  function showBulkCredentials(list) {
+    var card = $("#cred-card"); clear(card);
+    var page = location.href.split(/[?#]/)[0];
+    var text = list.map(function (c) { return c.name + "\nResults simulation\nPage: " + page + "\nUsername: " + c.username + "\nPassword: " + c.password; }).join("\n\n");
+    var ta = h("textarea", { class: "credbox", readonly: true, rows: "8", "aria-label": "Login details" }); ta.value = text;
+    function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var csv = "Name,Username,Password,Page\n" + list.map(function (c) { return [c.name, c.username, c.password, page].map(csvCell).join(","); }).join("\n") + "\n";
+    var body = h("tbody", null, list.map(function (c) { return h("tr", null, h("td", { class: "l" }, c.name), h("td", { class: "l mono" }, c.username), h("td", { class: "l mono" }, c.password)); }));
+    card.append(h("h2", null, list.length + " login" + (list.length === 1 ? "" : "s") + " created"), h("p", { class: "sub" }, "Copy these and send each person their own details. The passwords are shown only now and cannot be looked up later. If one is lost, make a new password for that person."),
+      h("div", { class: "scroll" }, h("table", { class: "t", id: "bulk-table" }, h("thead", null, h("tr", null, h("th", { class: "l" }, "Name"), h("th", { class: "l" }, "Username"), h("th", { class: "l" }, "Password"))), body)), ta,
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "button", onclick: function () {
+          function done() { toast("Copied"); }
+          try { navigator.clipboard.writeText(text).then(done, function () { ta.select(); document.execCommand("copy"); done(); }); } catch (e) { ta.select(); try { document.execCommand("copy"); done(); } catch (e2) { /* select only */ } }
+        } }, "Copy all messages"),
+        h("button", { class: "btn", type: "button", id: "bulk-csv", onclick: function () {
+          var a = h("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "new logins.csv" }); document.body.append(a); a.click(); a.remove();
+        } }, "Download as CSV"),
+        h("button", { class: "btn", type: "button", onclick: function () { show(card, false); clear(card); } }, "Done")));
+    show(card, true); card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   function resetPw(u) {
-    if (!window.confirm("Make a new password for " + (u.name || u.email) + "? The old one stops working at once.")) return;
-    api("resetPassword", { email: u.email }).then(function (d) { showCredentials(d.username, d.password, u.name || u.email, "New password for "); }, function (e) { if (e.code !== "auth") showError("#users-error", e.message); });
+    var chosen = window.prompt("New password for " + (u.name || u.email) + ". Type one of your own (8 to 64 characters), or leave this empty to make a random one. The old password stops working at once.", "");
+    if (chosen === null) return;
+    api("resetPassword", { email: u.email, password: chosen.trim() }).then(function (d) { showCredentials(d.username, d.password, u.name || u.email, "New password for "); }, function (e) { if (e.code !== "auth") showError("#users-error", e.message); });
   }
   function changePw() {
     var o = $("#pw-old").value, n1 = $("#pw-new").value, n2 = $("#pw-new2").value;
@@ -914,6 +960,7 @@ section, .panel { min-width: 0; }
     });
     $("#login-form").addEventListener("submit", doLogin);
     $("#btn-newlogin").addEventListener("click", function () { $("#cred-card").classList.add("hidden"); if (!S.geo) { loadUsers().then(function () { editUser({ name: "", role: "Agent", status: "Active", branch: "", wards: "" }); }); } else editUser({ name: "", role: "Agent", status: "Active", branch: "", wards: "" }); });
+    $("#btn-bulklogin").addEventListener("click", function () { $("#cred-card").classList.add("hidden"); function go() { editUser({ name: "", role: "Agent", status: "Active", branch: "", wards: "" }, true); } if (!S.geo) loadUsers().then(go); else go(); });
     $("#btn-pw").addEventListener("click", changePw);
     $("#ward-lga").addEventListener("change", renderLive);
     var t; $("#units-q").addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { loadUnits().catch(function () {}); }, 300); });
