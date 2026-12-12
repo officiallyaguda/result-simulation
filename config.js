@@ -21,7 +21,7 @@ window.APP_CONFIG = {
     APC: { name: "Asuquo Ekpenyong", photo: "images/apc candidate.jpg" },
     PDP: { name: "Florence Inyang", photo: "images/pdp candidate.jpg" },
     ADC: { name: "Edet Joseph" },
-    NDC: { name: "Egwu Egwu Arong" },
+    NDC: { name: "Egwu Egwu Arong", photo: "images/ndc candidate.jpg" },
     ADP: { name: "Francis Ayi Ukpanyang" },
     APM: { name: "Duke Edem Charles" },
     APP: { name: "Offiong Bassey" },
