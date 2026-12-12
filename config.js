@@ -12,8 +12,9 @@ window.APP_CONFIG = {
   // folder in this repository and write their names exactly as uploaded. Anything you leave out is not shown.
   // Square pictures under 300 KB work best.
   logos: {
-    // Add a logo for each party as you get the files, for example NDC: "images/ndc logo.png"
-    APC: "images/apc logo.png", PDP: "images/pdp logo.png", ADC: "images/adc logo.png"
+    APC: "images/apc logo.png", PDP: "images/pdp logo.png", ADC: "images/adc logo.png",
+    NDC: "images/ndc logo.png", ADP: "images/adp logo.png", APM: "images/apm logo.png", APP: "images/app logo.png",
+    SDP: "images/sdp logo.png", YPP: "images/ypp logo.png", ZLP: "images/zlp logo.png"
   },
   candidates: {
     // Add a photo with photo: "images/apc candidate.jpg" once you have the picture file.
